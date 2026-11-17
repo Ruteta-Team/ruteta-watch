@@ -45,20 +45,27 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.navigation3.rememberSwipeDismissableSceneStrategy
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
+import cat.ruteta.watch.ui.theme.darkAccents
+import cat.ruteta.watch.ui.theme.darkPurple
+import cat.ruteta.watch.ui.theme.lightAccents
+import cat.ruteta.watch.ui.theme.lightPurple
+import cat.ruteta.watch.ui.theme.zone1Color
+import cat.ruteta.watch.ui.theme.zone2Color
+import cat.ruteta.watch.ui.theme.zone3Color
+import cat.ruteta.watch.ui.theme.zone4Color
+import cat.ruteta.watch.ui.theme.zone5Color
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
-private val Purple = Color(0xFFA05AEE)
 private val WatchColors = ColorScheme(
-    primary = Purple, onPrimary = Color(0xFFF4EFE7),
-    primaryContainer = Color(0xFF501876), onPrimaryContainer = Color(0xFFF4EFE7),
-    background = Color.Black, onBackground = Color(0xFFF4EFE7),
-    surfaceContainer = Color(0xFF303132), onSurface = Color(0xFFF4EFE7),
-    onSurfaceVariant = Color(0xFFCCCCCC)
+    primary = lightPurple, onPrimary = lightAccents,
+    primaryContainer = darkPurple, onPrimaryContainer = lightAccents,
+    background = darkAccents, onBackground = lightAccents,
+    surfaceContainer = darkAccents, onSurface = lightAccents,
+    onSurfaceVariant = lightAccents
 )
 private val ZoneColors = listOf(
-    Color(0xFFF2E5E5), Color(0xFFF8CABB), Color(0xFFFF987A),
-    Color(0xFFFB6846), Color(0xFFFF4D60)
+    zone1Color, zone2Color, zone3Color, zone4Color, zone5Color
 )
 
 @Composable fun WatchTheme(content: @Composable () -> Unit) {
@@ -77,6 +84,7 @@ private val ZoneColors = listOf(
 @Serializable private enum class Page : NavKey { SELECT, START, RECORD, PAUSE, FINISH, DONE, HR, PERMISSIONS }
 
 @Composable fun RutetaApp(activity: MainActivity) {
+    //Inicialització de l'estat de l'aplicació i preferències
     val snapshot by ExerciseSession.state.collectAsStateWithLifecycle()
     val prefs = remember { activity.getSharedPreferences("settings", 0) }
     var maxHr by rememberSaveable { mutableIntStateOf(prefs.getInt("max_hr", 0)) }
@@ -86,10 +94,7 @@ private val ZoneColors = listOf(
     var finishRequested by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    fun startExercise() {
-        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        ExerciseService.send(activity, ExerciseService.START, sport)
-    }
+    
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (ExercisePermissions.granted(activity)) {
             page = Page.START
@@ -98,12 +103,22 @@ private val ZoneColors = listOf(
             permissionMessage = "Calen ubicació precisa, activitat física i freqüència cardíaca per enregistrar."
         }
     }
+    
+    //Inicia una activitat
+    fun startExercise() {
+        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        ExerciseService.send(activity, ExerciseService.START, sport)
+    }
+    
+    //Pausa l'activitat en curs, amb opció de finalitzar-la
     fun pause(finish: Boolean = false) {
         if (!snapshot.busy) {
             finishRequested = finish
             ExerciseService.send(activity, ExerciseService.PAUSE)
         }
     }
+    
+    //Handle back navigation based on the current page and session state.
     fun back() {
         if (snapshot.busy) return
         when (page) {
@@ -116,13 +131,19 @@ private val ZoneColors = listOf(
             Page.PERMISSIONS -> page = Page.START
         }
     }
+    //Update the activity's recording back and hold actions based on the current page.
     SideEffect {
         activity.recordingBack = if (page == Page.RECORD) ({ pause() }) else null
         activity.recordingHold = if (page == Page.RECORD) ({ pause(true) }) else null
     }
+    //Clean up the activity's recording back and hold actions when the composable is disposed.
     DisposableEffect(activity) {
         onDispose { activity.recordingBack = null; activity.recordingHold = null }
     }
+    //Call and set the back handler to manage back navigation.    
+    BackHandler { back() }
+
+    //Update the UI based on the current session phase.
     LaunchedEffect(snapshot.phase) {
         when (snapshot.phase) {
             SessionPhase.ACTIVE -> { sport = snapshot.sport; page = Page.RECORD; finishRequested = false }
@@ -132,8 +153,11 @@ private val ZoneColors = listOf(
             else -> Unit
         }
     }
-    BackHandler { back() }
-    AppScaffold(timeText = {}) {
+    
+    //Render the main application scaffold with navigation and content based on the current page.
+    AppScaffold(timeText = {
+        if (page == Page.RECORD) ActivityTimeText(snapshot, maxHr)
+    }) {
         NavDisplay(
             backStack = listOf(page),
             onBack = { back() },
@@ -230,7 +254,7 @@ private val ZoneColors = listOf(
             }
         )
     }
-}
+    }
 
 @Composable private fun WatchList(content: TransformingLazyColumnScope.() -> Unit) {
     val state = rememberTransformingLazyColumnState()
@@ -283,18 +307,8 @@ private val ZoneColors = listOf(
 }
 
 @Composable fun RecordingScreen(snapshot: SessionSnapshot, maximumHeartRate: Int, previewTime: String? = null) {
-    val context = LocalContext.current
     val ambientManager = LocalAmbientModeManager.current
     val ambient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    ambientManager?.AmbientTickEffect { now = System.currentTimeMillis() }
-    LaunchedEffect(ambient) {
-        if (!ambient) while (true) {
-            now = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
-    val time = previewTime ?: android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now))
     val zone = HeartRateZones.zone(snapshot.heartRate, maximumHeartRate.takeIf { it > 0 })
     val colors = MaterialTheme.colorScheme
     ScreenScaffold {
@@ -312,13 +326,6 @@ private val ZoneColors = listOf(
                     )
                 }
             }
-            CurvedLayout(Modifier.fillMaxSize().padding(22.dp), anchor = 270f) {
-                curvedRow {
-                    curvedText("zona ${zone ?: "—"} · $time · ${snapshot.heartRate?.toInt() ?: "—"} ",
-                        color = colors.onSurfaceVariant)
-                    curvedText("♥", color = if (ambient) colors.onSurfaceVariant else ZoneColors.last())
-                }
-            }
             Row(Modifier.padding(horizontal = 34.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Metric("ritme", MetricFormat.pace(snapshot.speed), "min/km", Modifier.weight(1f), ambient)
@@ -329,6 +336,29 @@ private val ZoneColors = listOf(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 42.dp, vertical = 34.dp),
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@Composable private fun ActivityTimeText(snapshot: SessionSnapshot, maximumHeartRate: Int, previewTime: String? = null) {
+    val context = LocalContext.current
+    val ambientManager = LocalAmbientModeManager.current
+    val ambient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    ambientManager?.AmbientTickEffect { now = System.currentTimeMillis() }
+    LaunchedEffect(ambient) {
+        if (!ambient) while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val time = previewTime ?: android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now))
+    val zone = HeartRateZones.zone(snapshot.heartRate, maximumHeartRate.takeIf { it > 0 })
+    CurvedLayout(Modifier.fillMaxWidth().padding(horizontal = 22.dp), anchor = 270f) {
+        curvedRow {
+            curvedText("zona ${zone ?: "—"} · $time · ${snapshot.heartRate?.toInt() ?: "—"} ",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            curvedText("♥", color = if (ambient) MaterialTheme.colorScheme.onSurfaceVariant else ZoneColors.last())
         }
     }
 }
@@ -345,7 +375,8 @@ private val ZoneColors = listOf(
 @WearPreviewDevices
 @WearPreviewFontScales
 @Composable fun RecordingPreview() {
-    WatchTheme { AppScaffold(timeText = {}) {
-        RecordingScreen(SessionSnapshot(SessionPhase.ACTIVE, heartRate = 159.0, speed = 1000.0 / 288, distance = 21800.0), 200, "9:30")
+    val snapshot = SessionSnapshot(SessionPhase.ACTIVE, heartRate = 159.0, speed = 1000.0 / 288, distance = 21800.0)
+    WatchTheme { AppScaffold(timeText = { ActivityTimeText(snapshot, 200, "9:30") }) {
+        RecordingScreen(snapshot, 200)
     } }
 }
