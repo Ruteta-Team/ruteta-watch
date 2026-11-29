@@ -1,6 +1,8 @@
 package cat.ruteta.watch.data
 
 import androidx.room.withTransaction
+import cat.ruteta.watch.HeartRateZones
+import kotlin.math.roundToInt
 
 /** Local storage for watch recordings. ExerciseService serializes recorder operations. */
 internal class ActivityRepository(private val database: RouteDatabase) {
@@ -19,6 +21,12 @@ internal class ActivityRepository(private val database: RouteDatabase) {
 
     /** Consulta al DAO si hi ha una activitat local inacabada. */
     suspend fun currentRecording(): ActivityEntity? = dao.findUnfinishedActivity()
+
+    /** Llegeix el màxim registrat dins del rang que es pot fer servir com a referència. */
+    suspend fun highestRecordedHeartRate(): Int? = dao.highestRecordedHeartRate(
+        minimum = HeartRateZones.PRESET_MAXIMUM_BPM,
+        maximum = HeartRateZones.MAX_REFERENCE_BPM
+    )?.roundToInt()
 
     /** Consulta al DAO els identificadors de les activitats acabades que esperen transferència. */
     suspend fun findPendingActivityIds(): List<String> = dao.findPendingActivityIds()

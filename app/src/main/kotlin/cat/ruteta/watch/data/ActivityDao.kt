@@ -21,6 +21,16 @@ internal interface ActivityDao {
     @Query("SELECT * FROM activities WHERE recordingStatus IN ('PREPARING', 'RECORDING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     suspend fun findUnfinishedActivity(): ActivityEntity?
 
+    /** Consulta la lectura de pols més alta de les activitats que ja s'han tancat. */
+    @Query("""
+        SELECT MAX(h.bpm)
+        FROM heart_rate_samples h
+        JOIN activities a ON a.id = h.activityId
+        WHERE a.recordingStatus IN ('COMPLETED', 'INTERRUPTED')
+          AND h.bpm BETWEEN :minimum AND :maximum
+    """)
+    suspend fun highestRecordedHeartRate(minimum: Int, maximum: Int): Double?
+
     /** Retorna els identificadors d'activitats finalitzades i pendents, en ordre de finalització. */
     @Query("SELECT id FROM activities WHERE recordingStatus = 'COMPLETED' AND transferStatus = 'PENDING' ORDER BY endedAt, id")
     suspend fun findPendingActivityIds(): List<String>

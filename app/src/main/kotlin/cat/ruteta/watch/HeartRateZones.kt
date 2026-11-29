@@ -1,7 +1,11 @@
 package cat.ruteta.watch
 
-/** Five display zones using the user's explicitly configured maximum heart rate. */
+/** Zones de visualització que fan servir un màxim de referència. */
 object HeartRateZones {
+    // Límits de la referència automàtica de Ruteta, sense valor de diagnòstic.
+    internal const val PRESET_MAXIMUM_BPM = 190
+    internal const val MAX_REFERENCE_BPM = 240
+
     /**
      * Calcula la zona de l'1 al 5 a partir del pols i la freqüència màxima configurada. Retorna null
      * quan les dades no són vàlides.

@@ -11,28 +11,44 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.AnchorType
+import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.curvedRow
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonDefaults
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.FilledIconButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.curvedText
+import cat.ruteta.watch.Sport
+import cat.ruteta.watch.ui.components.ActivityPlayButton
 import cat.ruteta.watch.ui.components.Heading
 import cat.ruteta.watch.ui.theme.*
+
+/** Mostra el títol de preparació a la capçalera corba. */
+@Composable
+internal fun StartTimeText(title: String = "nova activitat") {
+    CurvedLayout(
+        modifier = Modifier.fillMaxSize(),
+        anchor = 270f,
+        anchorType = AnchorType.Center
+    ) {
+        curvedRow {
+            curvedText(title, color = lightAccents, maxSweepAngle = 140f)
+        }
+    }
+}
 
 /** Mostra l'opció d'iniciar l'exercici i l'accés a la ubicació quan hi ha un error. */
 @Composable
@@ -42,8 +58,13 @@ internal fun StartActivityScreen(
     showLocationSettings: Boolean,
     onStart: () -> Unit,
     onLocationSettings: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    sport: Sport
 ) {
+    val sportIcon = when (sport) {
+        Sport.RUNNING -> Icons.AutoMirrored.Filled.DirectionsRun
+        Sport.HIKING -> Icons.Default.Hiking
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             val scrollState = rememberScrollState()
@@ -57,11 +78,12 @@ internal fun StartActivityScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "preparat?",
-                        style = MaterialTheme.typography.titleMedium
+                    Icon(sportIcon, contentDescription = null, tint = lightAccents, modifier = Modifier.size(28.dp))
+                    ActivityPlayButton(
+                        label = if (busy) "iniciant…" else "inicia ara",
+                        enabled = !busy,
+                        onClick = onStart
                     )
-                    StartPlayButton(busy = busy, onStart = onStart)
                     message?.let { Heading(it) }
                     if (showLocationSettings) {
                         Button(
@@ -76,7 +98,7 @@ internal fun StartActivityScreen(
             }
         }
 
-        val size = EdgeButtonSize.Small
+        val size = EdgeButtonSize.ExtraSmall
         EdgeButton(
             onClick = onBack,
             buttonSize = size,
@@ -92,23 +114,5 @@ internal fun StartActivityScreen(
                 modifier = Modifier.size(EdgeButtonDefaults.iconSizeFor(size))
             )
         }
-    }
-}
-
-/** Mostra l'acció d'inici amb una icona de reproducció i una etiqueta accessible. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun StartPlayButton(busy: Boolean, onStart: () -> Unit) {
-    FilledIconButton(
-        onClick = onStart,
-        modifier = Modifier.size(88.dp),
-        enabled = !busy,
-        shapes = IconButtonDefaults.shapes(shape = MaterialShapes.Gem.toShape())
-    ) {
-        Icon(
-            imageVector = Icons.Default.PlayArrow,
-            contentDescription = if (busy) "iniciant…" else "inicia ara",
-            modifier = Modifier.size(40.dp)
-        )
     }
 }
