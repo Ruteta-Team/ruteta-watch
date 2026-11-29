@@ -1,46 +1,80 @@
 package cat.ruteta.watch.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.Dialog
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ScreenScaffold
 import cat.ruteta.watch.Sport
-import cat.ruteta.watch.ui.components.Action
-import cat.ruteta.watch.ui.components.Heading
-import cat.ruteta.watch.ui.components.RoundAction
-import cat.ruteta.watch.ui.components.SportHeading
-import cat.ruteta.watch.ui.components.WatchList
+import cat.ruteta.watch.ui.components.ActivityBackButton
+import cat.ruteta.watch.ui.components.ActivityPrimaryButton
+import cat.ruteta.watch.ui.components.CurvedActivityTitle
+import cat.ruteta.watch.ui.theme.lightAccents
 
-/** Mostra la confirmació de finalització i les alternatives per continuar en pausa o reprendre. */
+/** Demana confirmació abans d'acabar l'activitat. Tancar el diàleg manté la pausa. */
 @Composable
-internal fun FinishActivityScreen(
+internal fun FinishActivityDialog(
+    visible: Boolean,
     sport: Sport,
-    busy: Boolean,
-    message: String?,
-    onReturnToPause: () -> Unit,
-    onConfirm: () -> Unit,
-    onResume: () -> Unit
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
 ) {
-    WatchList {
-        item { SportHeading(sport, "finalitzar activitat?") }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                RoundAction(Icons.Default.Pause, "pausa", enabled = !busy, tonal = true, onClick = onReturnToPause)
-                Spacer(Modifier.width(6.dp))
-                RoundAction(Icons.Default.Check, "confirmar finalització", enabled = !busy, onClick = onConfirm)
+    Dialog(visible = visible, onDismissRequest = onDismiss) {
+        FinishActivityDialogContent(sport = sport, onDismiss = onDismiss, onConfirm = onConfirm)
+    }
+}
+
+/** Mostra la icona de l'esport, la confirmació al centre i la cancel·lació a la vora inferior. */
+@Composable
+internal fun FinishActivityDialogContent(
+    sport: Sport,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val sportIcon = when (sport) {
+        Sport.RUNNING -> Icons.AutoMirrored.Filled.DirectionsRun
+        Sport.HIKING -> Icons.Default.Hiking
+    }
+    val scrollState = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                ScreenScaffold(scrollState = scrollState) { padding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(padding)
+                            .padding(horizontal = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(sportIcon, contentDescription = null, tint = lightAccents, modifier = Modifier.size(28.dp))
+                        ActivityPrimaryButton(
+                            icon = Icons.Default.FavoriteBorder,
+                            label = "finalitza",
+                            onClick = onConfirm
+                        )
+                    }
+                }
             }
+            ActivityBackButton(label = "cancel·la", onClick = onDismiss)
         }
-        item {
-            Action("reprendre", Icons.Default.PlayArrow, enabled = !busy, onClick = onResume)
-        }
-        message?.let { item { Heading(it) } }
+
+        CurvedActivityTitle("activitat finalitzada")
     }
 }

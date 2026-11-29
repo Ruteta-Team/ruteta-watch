@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,9 +30,8 @@ import androidx.wear.compose.navigation3.rememberSwipeDismissableSceneStrategy
 import cat.ruteta.watch.data.ActivityRepository
 import cat.ruteta.watch.data.RouteDatabase
 import cat.ruteta.watch.ui.screens.ActivityTimeText
-import cat.ruteta.watch.ui.screens.CompletedActivityScreen
 import cat.ruteta.watch.ui.screens.ExercisePermissionsScreen
-import cat.ruteta.watch.ui.screens.FinishActivityScreen
+import cat.ruteta.watch.ui.screens.FinishActivityDialog
 import cat.ruteta.watch.ui.screens.PausedActivityScreen
 import cat.ruteta.watch.ui.screens.PausedTimeText
 import cat.ruteta.watch.ui.screens.RecordingScreen
@@ -41,7 +41,7 @@ import cat.ruteta.watch.ui.screens.StartTimeText
 import kotlinx.serialization.Serializable
 
 @Serializable
-private enum class Page : NavKey { SELECT, START, RECORD, PAUSE, FINISH, DONE, PERMISSIONS }
+private enum class Page : NavKey { SELECT, START, RECORD, PAUSE, PERMISSIONS }
 
 /**
  * Coordina la navegació, els permisos i les ordres al servei. Observa [ExerciseSession] per
@@ -55,15 +55,9 @@ fun RutetaApp(activity: MainActivity) {
     val maxHr = maxOf(HeartRateZones.PRESET_MAXIMUM_BPM, recordedMaxHr)
     var sport by rememberSaveable { mutableStateOf(Sport.RUNNING) }
     var page by rememberSaveable { mutableStateOf(Page.SELECT) }
-    var finishRequested by rememberSaveable { mutableStateOf(false) }
+    var showFinishDialog by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    /** Reinicia l'estat de pantalla de la sessió acabada i torna a l'inici. */
-    fun returnToSelection() {
-        ExerciseSession.mutable.value = SessionSnapshot()
-        page = Page.SELECT
-    }
 
     /** Demana al servei que reprengui la sessió en pausa. */
     fun resumeExercise() {
@@ -94,7 +88,7 @@ fun RutetaApp(activity: MainActivity) {
      */
     fun pause(finish: Boolean = false) {
         if (!snapshot.busy) {
-            finishRequested = finish
+            showFinishDialog = finish
             ExerciseService.send(activity, ExerciseService.PAUSE)
         }
     }
@@ -108,10 +102,8 @@ fun RutetaApp(activity: MainActivity) {
         when (page) {
             Page.SELECT -> activity.finish()
             Page.RECORD -> pause()
-            Page.FINISH -> { finishRequested = false; page = Page.PAUSE }
-            Page.PAUSE -> Unit
+            Page.PAUSE -> showFinishDialog = false
             Page.START -> page = Page.SELECT
-            Page.DONE -> returnToSelection()
             Page.PERMISSIONS -> page = Page.START
         }
     }
@@ -136,10 +128,18 @@ fun RutetaApp(activity: MainActivity) {
 
     LaunchedEffect(snapshot.phase) {
         when (snapshot.phase) {
-            SessionPhase.ACTIVE -> { sport = snapshot.sport; page = Page.RECORD; finishRequested = false }
-            SessionPhase.PAUSED -> { sport = snapshot.sport; page = if (finishRequested) Page.FINISH else Page.PAUSE }
-            SessionPhase.FINISHED -> page = Page.DONE
-            SessionPhase.ERROR -> page = Page.START
+            SessionPhase.ACTIVE -> { sport = snapshot.sport; page = Page.RECORD; showFinishDialog = false }
+            SessionPhase.PAUSED -> { sport = snapshot.sport; page = Page.PAUSE }
+            SessionPhase.FINISHED -> {
+                showFinishDialog = false
+                snapshot.message?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }
+                ExerciseSession.mutable.value = SessionSnapshot()
+                page = Page.SELECT
+            }
+            SessionPhase.ERROR -> {
+                showFinishDialog = false
+                page = Page.START
+            }
             else -> Unit
         }
     }
@@ -187,21 +187,9 @@ fun RutetaApp(activity: MainActivity) {
                         Page.PAUSE -> PausedActivityScreen(
                             busy = snapshot.busy,
                             message = snapshot.message,
-                            onFinish = { page = Page.FINISH },
+                            onFinish = { showFinishDialog = true },
                             onResume = ::resumeExercise,
                             sport = sport
-                        )
-                        Page.FINISH -> FinishActivityScreen(
-                            sport = sport,
-                            busy = snapshot.busy,
-                            message = snapshot.message,
-                            onReturnToPause = { page = Page.PAUSE },
-                            onConfirm = { ExerciseService.send(activity, ExerciseService.END) },
-                            onResume = ::resumeExercise
-                        )
-                        Page.DONE -> CompletedActivityScreen(
-                            message = snapshot.message,
-                            onDone = ::returnToSelection
                         )
                         Page.PERMISSIONS -> ExercisePermissionsScreen(
                             message = permissionMessage,
@@ -217,6 +205,18 @@ fun RutetaApp(activity: MainActivity) {
                             onBack = ::back
                         )
                     }
+                }
+            }
+        )
+
+        FinishActivityDialog(
+            visible = page == Page.PAUSE && showFinishDialog && !snapshot.busy,
+            sport = snapshot.sport,
+            onDismiss = { showFinishDialog = false },
+            onConfirm = {
+                if (showFinishDialog && !snapshot.busy && snapshot.phase == SessionPhase.PAUSED) {
+                    showFinishDialog = false
+                    ExerciseService.send(activity, ExerciseService.END)
                 }
             }
         )

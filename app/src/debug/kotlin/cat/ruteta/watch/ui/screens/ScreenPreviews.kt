@@ -56,18 +56,11 @@ private fun PausedActivityPreview() = ScreenPreview(timeText = { PausedTimeText(
     PausedActivityScreen(busy = false, message = null, onFinish = {}, onResume = {}, sport = Sport.RUNNING)
 }
 
-/** Previsualitza la pantalla de confirmació de finalització. */
+/** Previsualitza el contingut del diàleg de finalització. */
 @WearPreviewDevices
 @Composable
-private fun FinishActivityPreview() = ScreenPreview {
-    FinishActivityScreen(Sport.RUNNING, false, null, onReturnToPause = {}, onConfirm = {}, onResume = {})
-}
-
-/** Previsualitza el missatge de finalització. */
-@WearPreviewDevices
-@Composable
-private fun CompletedActivityPreview() = ScreenPreview {
-    CompletedActivityScreen(message = null, onDone = {})
+private fun FinishActivityDialogPreview() = ScreenPreview {
+    FinishActivityDialogContent(sport = Sport.RUNNING, onDismiss = {}, onConfirm = {})
 }
 
 /** Previsualitza la pantalla abans de demanar els permisos. */

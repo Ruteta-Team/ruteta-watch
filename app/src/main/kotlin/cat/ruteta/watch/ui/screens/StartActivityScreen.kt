@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.LocationOn
@@ -18,36 +17,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.AnchorType
-import androidx.wear.compose.foundation.CurvedLayout
-import androidx.wear.compose.foundation.curvedRow
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonDefaults
-import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.curvedText
 import cat.ruteta.watch.Sport
+import cat.ruteta.watch.ui.components.ActivityBackButton
 import cat.ruteta.watch.ui.components.ActivityPlayButton
+import cat.ruteta.watch.ui.components.CurvedActivityTitle
 import cat.ruteta.watch.ui.components.Heading
-import cat.ruteta.watch.ui.theme.*
+import cat.ruteta.watch.ui.theme.lightAccents
 
 /** Mostra el títol de preparació a la capçalera corba. */
 @Composable
 internal fun StartTimeText(title: String = "nova activitat") {
-    CurvedLayout(
-        modifier = Modifier.fillMaxSize(),
-        anchor = 270f,
-        anchorType = AnchorType.Center
-    ) {
-        curvedRow {
-            curvedText(title, color = lightAccents, maxSweepAngle = 140f)
-        }
-    }
+    CurvedActivityTitle(title)
 }
 
 /** Mostra l'opció d'iniciar l'exercici i l'accés a la ubicació quan hi ha un error. */
@@ -98,21 +84,6 @@ internal fun StartActivityScreen(
             }
         }
 
-        val size = EdgeButtonSize.ExtraSmall
-        EdgeButton(
-            onClick = onBack,
-            buttonSize = size,
-            enabled = !busy,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = darkAccents,
-                contentColor = lightAccents
-            )
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "enrere",
-                modifier = Modifier.size(EdgeButtonDefaults.iconSizeFor(size))
-            )
-        }
+        ActivityBackButton(enabled = !busy, onClick = onBack)
     }
 }

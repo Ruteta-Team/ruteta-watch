@@ -15,18 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.AnchorType
-import androidx.wear.compose.foundation.CurvedLayout
-import androidx.wear.compose.foundation.curvedRow
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.curvedText
 import cat.ruteta.watch.Sport
 import cat.ruteta.watch.ui.components.ActivityPlayButton
+import cat.ruteta.watch.ui.components.CurvedActivityTitle
 import cat.ruteta.watch.ui.components.Heading
 import cat.ruteta.watch.ui.theme.darkAccents
 import cat.ruteta.watch.ui.theme.lightAccents
@@ -34,15 +31,7 @@ import cat.ruteta.watch.ui.theme.lightAccents
 /** Mostra el títol de pausa a la capçalera corba. */
 @Composable
 internal fun PausedTimeText(title: String = "activitat pausada") {
-    CurvedLayout(
-        modifier = Modifier.fillMaxSize(),
-        anchor = 270f,
-        anchorType = AnchorType.Center
-    ) {
-        curvedRow {
-            curvedText(title, color = lightAccents, maxSweepAngle = 140f)
-        }
-    }
+    CurvedActivityTitle(title)
 }
 
 /** Mostra el botó per reprendre l'activitat i l'accés a la confirmació de finalització. */
