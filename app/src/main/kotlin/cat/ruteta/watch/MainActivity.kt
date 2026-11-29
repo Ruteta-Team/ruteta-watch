@@ -18,6 +18,10 @@ class MainActivity : ComponentActivity() {
     private var trackingBack = false
     private val longPress = Runnable { held = true; recordingHold?.invoke() }
 
+    /**
+     * Obre la interfície de Compose amb el tema de Ruteta i hi proporciona el gestor del mode ambient
+     * de Wear OS.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -28,6 +32,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Quan l'activitat torna al primer pla, demana al servei que recuperi l'exercici si les
+     * preferències indiquen que n'hi havia un i els permisos continuen concedits.
+     */
     override fun onStart() {
         super.onStart()
         if (getSharedPreferences("exercise", MODE_PRIVATE).getBoolean("active", false) &&
@@ -37,6 +45,10 @@ class MainActivity : ComponentActivity() {
     }
 
     // Samsung may intercept the long hold for Wallet. The on-screen Stop remains available.
+    /**
+     * Durant l'enregistrament, inicia un temporitzador de cinc segons en prémer Enrere. Consumeix les
+     * repeticions de la tecla.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && recordingBack != null) {
             if (event.repeatCount == 0) {
@@ -49,6 +61,10 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Cancel·la el temporitzador d'Enrere i executa l'acció curta si la pulsació no s'ha cancel·lat ni
+     * s'ha convertit en llarga.
+     */
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && trackingBack) {
             handler.removeCallbacks(longPress)
@@ -59,6 +75,10 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
+    /**
+     * Cancel·la la pulsació llarga pendent i reinicia el seguiment de la tecla quan l'activitat perd
+     * el primer pla.
+     */
     override fun onPause() {
         handler.removeCallbacks(longPress)
         trackingBack = false

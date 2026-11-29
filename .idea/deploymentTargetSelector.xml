@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="Ruteta.app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-11-17T17:22:52.284398800Z">
+        <DropdownSelection timestamp="2026-11-29T12:54:07.656370400Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\sirazazel\.android\avd\Wear_OS_XL_Round.avd" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=RFAWA2JXDTT" />
             </handle>
           </Target>
         </DropdownSelection>

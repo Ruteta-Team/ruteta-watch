@@ -8,12 +8,17 @@ import android.content.pm.ServiceInfo
 import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.*
+import cat.ruteta.watch.data.ActivityRepository
+import cat.ruteta.watch.data.RouteDatabase
+import cat.ruteta.watch.data.toSport
 import kotlinx.coroutines.*
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.sync.Mutex
@@ -26,14 +31,24 @@ class ExerciseService : Service() {
     private var registered = CompletableDeferred<Unit>()
     private var listening = false
     private var ending = false
+    private var routeStorageFailed = false
+    private var speedSince = 0L
+    private val route by lazy { RouteRecording(this, ActivityRepository(RouteDatabase.get(this))) }
     private val preferences by lazy { getSharedPreferences("exercise", MODE_PRIVATE) }
 
     private val callback = object : ExerciseUpdateCallback {
+        /** Confirma que Health Services ha registrat el callback i desbloqueja [listen]. */
         override fun onRegistered() { registered.complete(Unit) }
+        /** Propaga l'error de registre de Health Services a la corrutina que espera a [listen]. */
         override fun onRegistrationFailed(throwable: Throwable) {
             registered.completeExceptionally(throwable)
         }
+        /** Rep els resums de volta de Health Services. Ruteta encara no els utilitza. */
         override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
+        /**
+         * Quan Health Services indica que una dada ja no està disponible, esborra l'última lectura de
+         * pols o velocitat de l'estat de pantalla.
+         */
         override fun onAvailabilityChanged(dataType: DataType<*, *>, availability: Availability) {
             // Do not keep displaying an old instantaneous value after sensor loss.
             if (availability == DataTypeAvailability.UNAVAILABLE ||
@@ -46,36 +61,107 @@ class ExerciseService : Service() {
                 }
             }
         }
+        /**
+         * Envia l'actualització de Health Services a [handleExerciseUpdate] sota el mateix mutex que
+         * protegeix les ordres.
+         */
         override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
-            val state = update.exerciseStateInfo.state
-            val old = ExerciseSession.mutable.value
-            val phase = when {
-                state.isEnded -> SessionPhase.FINISHED
-                state == ExerciseState.USER_PAUSED || state == ExerciseState.AUTO_PAUSED -> SessionPhase.PAUSED
-                state == ExerciseState.ACTIVE -> SessionPhase.ACTIVE
-                else -> old.phase
-            }
-            val hr = update.latestMetrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value
-            val speed = update.latestMetrics.getData(DataType.SPEED).lastOrNull()?.value
-            val distance = update.latestMetrics.getData(DataType.DISTANCE_TOTAL)?.total
-            ExerciseSession.mutable.value = old.copy(
-                phase = phase,
-                heartRate = hr?.takeIf { it.isFinite() && it > 0 } ?: old.heartRate,
-                speed = if (phase == SessionPhase.PAUSED) null else speed ?: old.speed,
-                distance = distance ?: old.distance,
-                busy = if (phase != old.phase || state.isEnded) false else old.busy,
-                message = if (state.isEnded && !ending) "L'activitat s'ha interromput." else old.message
-            )
-            if (state.isEnded) {
-                preferences.edit().remove("active").apply()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+            scope.launch {
+                commands.withLock { handleExerciseUpdate(update) }
             }
         }
     }
 
+    /**
+     * Actualitza les mètriques de pantalla i desa les mostres amb [RouteRecording]. Quan Health
+     * Services confirma el final, neteja la marca de recuperació i atura el servei.
+     */
+    private suspend fun handleExerciseUpdate(update: ExerciseUpdate) {
+        val state = update.exerciseStateInfo.state
+        val previousPhase = ExerciseSession.mutable.value.phase
+        val phase = when {
+            state.isEnded -> SessionPhase.FINISHED
+            state.isPaused -> SessionPhase.PAUSED
+            state == ExerciseState.ACTIVE -> SessionPhase.ACTIVE
+            else -> previousPhase
+        }
+        val updateTime = update.elapsedMillis()
+        if (phase == SessionPhase.ACTIVE && previousPhase != SessionPhase.ACTIVE) {
+            speedSince = if (previousPhase == SessionPhase.PAUSED) {
+                maxOf(speedSince, update.transitionElapsedMillis(updateTime) ?: updateTime)
+            } else speedSince
+        }
+        val hr = update.latestMetrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value
+        val speed = update.latestMetrics.getData(DataType.SPEED)
+            .lastOrNull { it.timeDurationFromBoot.toMillis() >= speedSince }?.value
+        val distance = update.latestMetrics.getData(DataType.DISTANCE_TOTAL)?.total
+
+        if (!routeStorageFailed) {
+            saveRoute { route.onExerciseUpdate(update, userFinished = ending) }
+        }
+        if (state.isEnded && routeStorageFailed) {
+            saveRoute { route.markInterrupted("No s'ha pogut desar tota la ruta.") }
+        }
+        val old = ExerciseSession.mutable.value
+        ExerciseSession.mutable.value = old.copy(
+            phase = phase,
+            heartRate = hr?.takeIf { it.isFinite() && it > 0 } ?: old.heartRate,
+            speed = if (phase == SessionPhase.ACTIVE) speed ?: old.speed else null,
+            distance = distance ?: old.distance,
+            busy = if (phase != previousPhase || state.isEnded) false else old.busy,
+            message = when {
+                routeStorageFailed -> "No s'ha pogut desar tota la ruta."
+                state.isEnded && !ending -> "L'activitat s'ha interromput."
+                else -> old.message
+            }
+        )
+        if (state.isEnded) {
+            preferences.edit().remove("active").apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    /**
+     * Executa una operació de persistència. Registra els errors perquè la sessió pugui continuar amb
+     * un avís i propaga les cancel·lacions de corrutina.
+     */
+    private suspend fun saveRoute(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            routeStorageFailed = true
+            Log.e("ExerciseService", "Unable to save exercise route", error)
+        }
+    }
+
+    /**
+     * Anota l'ordre al gravador abans de demanar-la a Health Services. Si falla, desfà l'ordre pendent
+     * i restaura el tall temporal de velocitat.
+     */
+    private suspend fun requestRouteCommand(type: RouteCommand, request: suspend () -> Unit) {
+        val requestedAt = SystemClock.elapsedRealtime()
+        val previousSpeedSince = speedSince
+        if (type == RouteCommand.RESUME) speedSince = requestedAt
+        route.onCommandRequested(type, requestedAt)
+        try {
+            request()
+        } catch (error: Exception) {
+            speedSince = previousSpeedSince
+            route.onCommandFailed(type)
+            throw error
+        }
+    }
+
+    /** Indica que el servei no admet vinculació. La interfície hi envia ordres amb intents. */
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /**
+     * Comprova permisos, activa la notificació i processa l'ordre de l'intent sota el mutex. Sense
+     * acció explícita, intenta recuperar una sessió.
+     */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: RECOVER
         try {
@@ -94,16 +180,16 @@ class ExerciseService : Service() {
                         RECOVER -> recover()
                         PAUSE -> if (ExerciseSession.mutable.value.phase == SessionPhase.ACTIVE) {
                             pending()
-                            client.pauseExerciseAsync().await()
+                            requestRouteCommand(RouteCommand.PAUSE) { client.pauseExerciseAsync().await() }
                         }
                         RESUME -> if (ExerciseSession.mutable.value.phase == SessionPhase.PAUSED) {
                             pending()
-                            client.resumeExerciseAsync().await()
+                            requestRouteCommand(RouteCommand.RESUME) { client.resumeExerciseAsync().await() }
                         }
                         END -> {
                             pending()
                             ending = true
-                            client.endExerciseAsync().await()
+                            requestRouteCommand(RouteCommand.FINISH) { client.endExerciseAsync().await() }
                         }
                     }
                 } catch (timeout: TimeoutCancellationException) {
@@ -120,10 +206,17 @@ class ExerciseService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Marca el flux de pantalla com a ocupat i esborra el missatge anterior mentre s'espera la
+     * confirmació.
+     */
     private fun pending() {
         ExerciseSession.mutable.value = ExerciseSession.mutable.value.copy(busy = true, message = null)
     }
 
+    /**
+     * Registra una sola vegada el callback a Health Services i espera fins a 15 segons la confirmació.
+     */
     private suspend fun listen() {
         if (listening) return
         registered = CompletableDeferred()
@@ -133,6 +226,10 @@ class ExerciseService : Service() {
     }
 
     // Health Services documents these constants, but 1.1.0 marks their IntDef as library-only.
+    /**
+     * Comprova que l'esport, el GPS i les mètriques són compatibles. Prepara el registre local abans
+     * d'iniciar l'exercici o recupera el que ja té Ruteta.
+     */
     @SuppressLint("RestrictedApi")
     private suspend fun start(sport: Sport) {
         val current = client.getCurrentExerciseInfoAsync().await()
@@ -150,24 +247,45 @@ class ExerciseService : Service() {
         val capabilities = client.getCapabilitiesAsync().await()
         check(type in capabilities.supportedExerciseTypes) { "Aquest tipus d'activitat no és compatible." }
         val supported = capabilities.getExerciseTypeCapabilities(type).supportedDataTypes
-        val requested = setOf(DataType.HEART_RATE_BPM, DataType.SPEED, DataType.DISTANCE_TOTAL)
-        check(requested.all { it in supported }) { "El rellotge no ofereix totes les mesures necessàries." }
+        val requested = setOf(DataType.HEART_RATE_BPM, DataType.SPEED, DataType.DISTANCE_TOTAL, DataType.LOCATION)
+        check(requested.all { it in supported }) { "El rellotge no ofereix totes les mesures necessàries, inclosa la ubicació." }
+        route.markInterrupted("No s'ha trobat l'activitat anterior a Health Services.")
+        route.prepare(sport)
+        routeStorageFailed = false
+        speedSince = SystemClock.elapsedRealtime()
+        ending = false
         ExerciseSession.mutable.value = SessionSnapshot(SessionPhase.STARTING, sport, busy = true)
-        listen()
-        client.startExerciseAsync(ExerciseConfig(
-            exerciseType = type,
-            dataTypes = requested,
-            isAutoPauseAndResumeEnabled = false,
-            isGpsEnabled = true
-        )).await()
-        preferences.edit().putBoolean("active", true).putString("sport", sport.name).apply()
+        try {
+            listen()
+            preferences.edit().putBoolean("active", true).putString("sport", sport.name).apply()
+            client.startExerciseAsync(ExerciseConfig(
+                exerciseType = type,
+                dataTypes = requested,
+                isAutoPauseAndResumeEnabled = false,
+                isGpsEnabled = true
+            )).await()
+        } catch (cancelled: CancellationException) {
+            if (cancelled !is TimeoutCancellationException) throw cancelled
+            saveRoute { route.markInterrupted("El sensor no respon.") }
+            preferences.edit().remove("active").apply()
+            throw cancelled
+        } catch (error: Exception) {
+            saveRoute { route.markInterrupted(error.message ?: "No s'ha pogut iniciar l'activitat.") }
+            preferences.edit().remove("active").apply()
+            throw error
+        }
     }
 
+    /**
+     * Consulta Health Services per saber si Ruteta encara té un exercici en curs. Si és així, recupera
+     * el registre local i torna a escoltar les actualitzacions.
+     */
     @SuppressLint("RestrictedApi")
     private suspend fun recover() {
         if (listening) return
         val current = client.getCurrentExerciseInfoAsync().await()
         if (current.exerciseTrackedStatus != ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+            route.markInterrupted("No s'ha trobat l'activitat anterior a Health Services.")
             preferences.edit().remove("active").apply()
             ExerciseSession.mutable.value = SessionSnapshot(
                 phase = SessionPhase.ERROR,
@@ -178,10 +296,17 @@ class ExerciseService : Service() {
             return
         }
         val sport = Sport.valueOf(preferences.getString("sport", Sport.RUNNING.name)!!)
-        ExerciseSession.mutable.value = ExerciseSession.mutable.value.copy(phase = SessionPhase.STARTING, sport = sport, busy = true)
+        var recoveredSport = sport
+        saveRoute { recoveredSport = route.recover(sport)?.toSport() ?: sport }
+        speedSince = SystemClock.elapsedRealtime()
+        ExerciseSession.mutable.value = SessionSnapshot(SessionPhase.STARTING, recoveredSport, busy = true)
         listen()
     }
 
+    /**
+     * Mostra un error a la interfície i allibera l'estat d'espera. Si l'error és terminal, atura el
+     * servei.
+     */
     private fun fail(error: Exception, terminal: Boolean) {
         ExerciseSession.mutable.value = ExerciseSession.mutable.value.copy(
             phase = if (terminal) SessionPhase.ERROR else ExerciseSession.mutable.value.phase,
@@ -194,6 +319,10 @@ class ExerciseService : Service() {
         }
     }
 
+    /**
+     * Publica la notificació de l'activitat, que obre [MainActivity] quan es toca. Activa el tipus de
+     * servei d'ubicació i, des de l'API 34, també el de salut.
+     */
     private fun startNotification() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("exercise", "Activitat en curs", NotificationManager.IMPORTANCE_LOW))
@@ -209,6 +338,7 @@ class ExerciseService : Service() {
         ServiceCompat.startForeground(this, 1, notification, types)
     }
 
+    /** Demana a Health Services que retiri el callback i cancel·la les corrutines del servei. */
     override fun onDestroy() {
         if (listening) client.clearUpdateCallbackAsync(callback)
         scope.cancel()
@@ -221,6 +351,10 @@ class ExerciseService : Service() {
         const val RESUME = "cat.ruteta.watch.RESUME"
         const val END = "cat.ruteta.watch.END"
         const val RECOVER = "cat.ruteta.watch.RECOVER"
+        /**
+         * Envia una ordre al servei en primer pla i comunica a la interfície qualsevol error en
+         * iniciar-lo.
+         */
         fun send(context: Context, action: String, sport: Sport = Sport.RUNNING) {
             try {
                 ContextCompat.startForegroundService(context,

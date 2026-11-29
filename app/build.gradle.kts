@@ -2,6 +2,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
 }
 
 android {
@@ -43,7 +44,14 @@ kotlin {
   jvmToolchain(17)
 }
 
+ksp {
+  arg("room.schemaLocation", file("schemas").path)
+}
+
 dependencies {
+  implementation(libs.androidx.room.runtime)
+  ksp(libs.androidx.room.compiler)
+
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)

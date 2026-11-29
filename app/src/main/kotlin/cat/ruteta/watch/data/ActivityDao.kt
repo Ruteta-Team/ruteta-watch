@@ -1,0 +1,80 @@
+package cat.ruteta.watch.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+
+@Dao
+internal interface ActivityDao {
+    /** Insereix una activitat nova a la taula activities. Room rebutja els conflictes de clau. */
+    @Insert
+    suspend fun insertActivity(activity: ActivityEntity)
+
+    /** Actualitza l'activitat que té la mateixa clau primària. */
+    @Update
+    suspend fun updateActivity(activity: ActivityEntity)
+
+    /** Retorna l'activitat més recent que està en preparació, en curs o en pausa. */
+    @Query("SELECT * FROM activities WHERE recordingStatus IN ('PREPARING', 'RECORDING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun findUnfinishedActivity(): ActivityEntity?
+
+    /** Retorna els identificadors d'activitats finalitzades i pendents, en ordre de finalització. */
+    @Query("SELECT id FROM activities WHERE recordingStatus = 'COMPLETED' AND transferStatus = 'PENDING' ORDER BY endedAt, id")
+    suspend fun findPendingActivityIds(): List<String>
+
+    /** Retorna les dades de l'activitat indicada si està finalitzada i pendent de transferència. */
+    @Query("SELECT * FROM activities WHERE id = :id AND recordingStatus = 'COMPLETED' AND transferStatus = 'PENDING'")
+    suspend fun findPendingActivity(id: String): ActivityEntity?
+
+    /**
+     * Llegeix una pàgina de punts d'una activitat pendent, a partir d'una seqüència exclusiva i en
+     * ordre ascendent.
+     */
+    @Query("""
+        SELECT track_points.* FROM track_points
+        INNER JOIN activities ON track_points.activityId = activities.id
+        WHERE activities.id = :id
+          AND activities.recordingStatus = 'COMPLETED'
+          AND activities.transferStatus = 'PENDING'
+          AND track_points.seq > :afterSequence
+        ORDER BY track_points.seq
+        LIMIT :limit
+    """)
+    suspend fun readPendingPoints(id: String, afterSequence: Int, limit: Int): List<TrackPointEntity>
+
+    /** Llegeix els intervals actius de l'activitat ordenats pel moment d'inici. */
+    @Query("SELECT * FROM active_intervals WHERE activityId = :id ORDER BY startElapsedMillis")
+    suspend fun readSegments(id: String): List<RouteSegment>
+
+    /** Insereix intervals nous o actualitza els que ja tenen la mateixa clau. */
+    @Upsert
+    suspend fun upsertSegments(segments: List<RouteSegment>)
+
+    /** Retorna el punt GPS més recent anterior al límit temporal indicat. */
+    @Query("SELECT * FROM track_points WHERE activityId = :id AND elapsedRealtimeMillis < :before ORDER BY elapsedRealtimeMillis DESC LIMIT 1")
+    suspend fun lastPoint(id: String, before: Long): TrackPointEntity?
+
+    /**
+     * Suprimeix els punts GPS d'aquest interval a partir del nou límit de tancament, inclòs el límit.
+     */
+    @Query("DELETE FROM track_points WHERE activityId = :id AND activeIntervalStart = :intervalStart AND elapsedRealtimeMillis >= :cutoff")
+    suspend fun deletePointsAfter(id: String, intervalStart: Long, cutoff: Long)
+
+    /** Insereix en bloc els punts GPS acceptats pel gravador. */
+    @Insert
+    suspend fun insertPoints(points: List<TrackPointEntity>)
+
+    /** Insereix lectures de pols en bloc i ignora les que repeteixen la clau d'una mostra desada. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHeartRateSamples(samples: List<HeartRateSampleEntity>)
+
+    /**
+     * Suprimeix les lectures de pols d'aquest interval a partir del nou límit de tancament, inclòs el
+     * límit.
+     */
+    @Query("DELETE FROM heart_rate_samples WHERE activityId = :id AND activeIntervalStart = :intervalStart AND elapsedRealtimeMillis >= :cutoff")
+    suspend fun deleteHeartRateAfter(id: String, intervalStart: Long, cutoff: Long)
+}

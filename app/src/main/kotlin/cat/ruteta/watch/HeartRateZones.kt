@@ -2,6 +2,10 @@ package cat.ruteta.watch
 
 /** Five display zones using the user's explicitly configured maximum heart rate. */
 object HeartRateZones {
+    /**
+     * Calcula la zona de l'1 al 5 a partir del pols i la freqüència màxima configurada. Retorna null
+     * quan les dades no són vàlides.
+     */
     fun zone(heartRateBpm: Double?, maximumHeartRateBpm: Int?): Int? {
         if (heartRateBpm == null || !heartRateBpm.isFinite() || heartRateBpm <= 0.0 ||
             maximumHeartRateBpm == null || maximumHeartRateBpm <= 0) return null
