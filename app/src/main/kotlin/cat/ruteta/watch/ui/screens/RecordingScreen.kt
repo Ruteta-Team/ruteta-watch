@@ -55,7 +55,7 @@ private val ZoneColors = listOf(
 )
 
 /**
- * Mostra el ritme, la distància i l'estat de l'exercici. En mode interactiu, dibuixa l'anell de zones.
+ * Mostra el ritme, la distància i dibuixa l'anell de zones.
  */
 @Composable
 internal fun RecordingScreen(snapshot: SessionSnapshot, maximumHeartRate: Int) {
@@ -142,8 +142,7 @@ internal fun ActivityTimeText(snapshot: SessionSnapshot, maximumHeartRate: Int, 
 }
 
 /**
- * Mostra l'etiqueta, el valor i la unitat d'una mètrica. Adapta el color de l'etiqueta al mode
- * ambient.
+ * Mostra l'etiqueta, el valor i la unitat d'una mètrica.
  */
 @Composable
 private fun Metric(label: String, value: String, unit: String, modifier: Modifier, ambient: Boolean) {

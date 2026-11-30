@@ -3,7 +3,6 @@ package cat.ruteta.watch
 import android.Manifest
 import android.content.Intent
 import android.database.sqlite.SQLiteException
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -35,11 +34,14 @@ import cat.ruteta.watch.ui.screens.FinishActivityDialog
 import cat.ruteta.watch.ui.screens.PausedActivityScreen
 import cat.ruteta.watch.ui.screens.PausedTimeText
 import cat.ruteta.watch.ui.screens.RecordingScreen
+import cat.ruteta.watch.ui.screens.SelectTimeText
 import cat.ruteta.watch.ui.screens.SportSelectionScreen
 import cat.ruteta.watch.ui.screens.StartActivityScreen
 import cat.ruteta.watch.ui.screens.StartTimeText
 import kotlinx.serialization.Serializable
+import androidx.core.net.toUri
 
+// definim ses pantalles
 @Serializable
 private enum class Page : NavKey { SELECT, START, RECORD, PAUSE, PERMISSIONS }
 
@@ -59,7 +61,7 @@ fun RutetaApp(activity: MainActivity) {
     var permissionMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    /** Demana al servei que reprengui la sessió en pausa. */
+    /** si tenim un exercici en segon pla, reprèn. */
     fun resumeExercise() {
         ExerciseService.send(activity, ExerciseService.RESUME)
     }
@@ -83,8 +85,7 @@ fun RutetaApp(activity: MainActivity) {
     }
 
     /**
-     * Demana al servei que pausi l'exercici si no hi ha una ordre en curs. Si escau, indica que s'ha
-     * de mostrar la confirmació de finalització.
+     * Demana al servei que aturi l'exercici si no hi ha una ordre en curs.
      */
     fun pause(finish: Boolean = false) {
         if (!snapshot.busy) {
@@ -147,6 +148,7 @@ fun RutetaApp(activity: MainActivity) {
     // Les pantalles reben dades i accions. Els permisos i la navegació es gestionen aquí.
     AppScaffold(timeText = {
         when (page) {
+            Page.SELECT -> SelectTimeText()
             Page.RECORD -> ActivityTimeText(snapshot, maxHr)
             Page.PAUSE -> PausedTimeText()
             Page.START -> StartTimeText()
@@ -156,7 +158,7 @@ fun RutetaApp(activity: MainActivity) {
         NavDisplay(
             backStack = listOf(page),
             onBack = ::back,
-            sceneStrategy = rememberSwipeDismissableSceneStrategy<Page>(),
+            sceneStrategy = rememberSwipeDismissableSceneStrategy(),
             entryProvider = { current ->
                 NavEntry(current) {
                     when (current) {
@@ -198,7 +200,7 @@ fun RutetaApp(activity: MainActivity) {
                                 activity.startActivity(
                                     Intent(
                                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:" + activity.packageName)
+                                        ("package:" + activity.packageName).toUri()
                                     )
                                 )
                             },

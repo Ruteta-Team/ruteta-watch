@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.TimeTextDefaults
 import cat.ruteta.watch.Sport
 import cat.ruteta.watch.ui.components.ActivityBackButton
 import cat.ruteta.watch.ui.components.ActivityPrimaryButton
@@ -74,7 +75,10 @@ internal fun FinishActivityDialogContent(
             }
             ActivityBackButton(label = "cancel·la", onClick = onDismiss)
         }
+        //es timetext va al final pq això se pinta damunt de s'altra pantalla, es overlay
+        val time = TimeTextDefaults
+            .rememberTimeSource(TimeTextDefaults.timeFormat())
+            .currentTime()
 
-        CurvedActivityTitle("activitat finalitzada")
-    }
+        CurvedActivityTitle("activitat finalitzada · $time")    }
 }

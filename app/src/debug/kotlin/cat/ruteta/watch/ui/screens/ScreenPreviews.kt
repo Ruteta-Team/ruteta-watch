@@ -20,14 +20,14 @@ private fun ScreenPreview(timeText: @Composable () -> Unit = {}, content: @Compo
 /** Previsualitza el selector d'esport amb accions de mostra. */
 @WearPreviewDevices
 @Composable
-private fun SportSelectionPreview() = ScreenPreview {
+private fun SportSelectionPreview() = ScreenPreview(timeText = {SelectTimeText()}) {
     SportSelectionScreen(onSportSelected = {})
 }
 
 /** Previsualitza el botó d'inici quan el rellotge està preparat. */
 @WearPreviewDevices
 @Composable
-private fun StartActivityPreview() = ScreenPreview(timeText = { StartTimeText() }) {
+private fun StartActivityPreview() = ScreenPreview(timeText = {StartTimeText() }) {
     StartActivityScreen(false, null, false, onStart = {}, onLocationSettings = {}, onBack = {}, sport = Sport.RUNNING)
 }
 

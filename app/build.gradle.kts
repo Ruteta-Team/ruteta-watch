@@ -9,7 +9,7 @@ android {
   namespace = "cat.ruteta.watch"
   compileSdk = 37
   defaultConfig {
-    applicationId = "cat.ruteta.watch"
+    applicationId = "cat.ruteta.phone"
     minSdk = 30
     targetSdk = 37
     versionCode = 1
@@ -49,6 +49,7 @@ ksp {
 }
 
 dependencies {
+  debugImplementation("com.google.android.gms:play-services-wearable:20.0.1")
   implementation(libs.androidx.room.runtime)
   ksp(libs.androidx.room.compiler)
 

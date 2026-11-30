@@ -21,6 +21,7 @@ import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimeTextDefaults
 import cat.ruteta.watch.Sport
 import cat.ruteta.watch.ui.components.ActivityPlayButton
 import cat.ruteta.watch.ui.components.CurvedActivityTitle
@@ -31,7 +32,11 @@ import cat.ruteta.watch.ui.theme.lightAccents
 /** Mostra el títol de pausa a la capçalera corba. */
 @Composable
 internal fun PausedTimeText(title: String = "activitat pausada") {
-    CurvedActivityTitle(title)
+    val time = TimeTextDefaults
+        .rememberTimeSource(TimeTextDefaults.timeFormat())
+        .currentTime()
+
+    CurvedActivityTitle("$title · $time")
 }
 
 /** Mostra el botó per reprendre l'activitat i l'accés a la confirmació de finalització. */
