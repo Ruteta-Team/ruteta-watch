@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name="cat.ruteta.watch.debug.transfer.RouteTransferDiagnosticsReceiver"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name="cat.ruteta.watch.debug.transfer.DataLayerProbeReceiver"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <service android:name="cat.ruteta.watch.debug.transfer.DataLayerProbeService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/ruteta/debug/pong" />
+                <data android:scheme="wear" android:host="*" android:path="/ruteta/debug/activity-ack" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
