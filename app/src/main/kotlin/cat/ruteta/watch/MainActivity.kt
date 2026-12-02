@@ -9,6 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
+import cat.ruteta.watch.recording.ExercisePermissions
+import cat.ruteta.watch.recording.ExerciseService
+import cat.ruteta.watch.recording.ExerciseSession
+import cat.ruteta.watch.recording.SessionPhase
+import cat.ruteta.watch.recording.ui.RutetaApp
+import cat.ruteta.watch.ui.theme.WatchTheme
 
 class MainActivity : ComponentActivity() {
     var recordingBack: (() -> Unit)? = null

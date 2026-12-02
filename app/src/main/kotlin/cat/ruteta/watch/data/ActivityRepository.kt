@@ -1,7 +1,8 @@
 package cat.ruteta.watch.data
 
 import androidx.room.withTransaction
-import cat.ruteta.watch.HeartRateZones
+import cat.ruteta.watch.recording.ExerciseService
+import cat.ruteta.watch.recording.metrics.HeartRateZones
 import kotlin.math.roundToInt
 
 /** Local storage for watch recordings. ExerciseService serializes recorder operations. */
@@ -41,6 +42,28 @@ internal class ActivityRepository(private val database: RouteDatabase) {
      */
     suspend fun readPendingPoints(activityId: String, afterSequence: Int = -1): List<TrackPointEntity> =
         dao.readPendingPoints(activityId, afterSequence, POINT_PAGE_SIZE)
+
+    /** Manté metadades i pàgines en la mateixa instantània de Room durant l'exportació. */
+    suspend fun <T> withPendingSnapshot(activityId: String, export: suspend (ActivityEntity) -> T): T? =
+        database.withTransaction {
+            dao.findPendingActivity(activityId)?.let { export(it) }
+        }
+
+    suspend fun readHeartRatePage(activityId: String, afterTime: Long, afterElapsed: Long) =
+        dao.readHeartRatePage(activityId, afterTime, afterElapsed, POINT_PAGE_SIZE)
+
+    suspend fun findTransferWorkIds(): List<String> = dao.findTransferWorkIds()
+
+    /** L'actualització condicional i la consulta d'idempotència comparteixen transacció. */
+    suspend fun acknowledge(activityId: String): Boolean = database.withTransaction {
+        dao.acknowledge(activityId, System.currentTimeMillis())
+        dao.isAcknowledged(activityId)
+    }
+
+    suspend fun needsTransferCleanup(activityId: String): Boolean =
+        dao.needsTransferCleanup(activityId) == true
+
+    suspend fun markTransferCleaned(activityId: String) = dao.markTransferCleaned(activityId)
 
     private companion object {
         const val POINT_PAGE_SIZE = 500

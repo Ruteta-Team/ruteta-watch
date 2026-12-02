@@ -55,6 +55,39 @@ internal interface ActivityDao {
     """)
     suspend fun readPendingPoints(id: String, afterSequence: Int, limit: Int): List<TrackPointEntity>
 
+    /** Pagina el pols per temps exportable i clau primària, sense perdre empats. */
+    @Query("""
+        SELECT * FROM heart_rate_samples
+        WHERE activityId = :id AND
+          (time > :afterTime OR (time = :afterTime AND elapsedRealtimeMillis > :afterElapsed))
+        ORDER BY time, elapsedRealtimeMillis
+        LIMIT :limit
+    """)
+    suspend fun readHeartRatePage(id: String, afterTime: Long, afterElapsed: Long, limit: Int): List<HeartRateSampleEntity>
+
+    /** L'ACK només pot avançar una activitat finalitzada i pendent. */
+    @Query("""
+        UPDATE activities SET transferStatus = 'ACKNOWLEDGED', transferCleanupPending = 1, updatedAt = :now
+        WHERE id = :id AND recordingStatus = 'COMPLETED' AND transferStatus = 'PENDING'
+    """)
+    suspend fun acknowledge(id: String, now: Long): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM activities WHERE id = :id AND recordingStatus = 'COMPLETED' AND transferStatus = 'ACKNOWLEDGED')")
+    suspend fun isAcknowledged(id: String): Boolean
+
+    @Query("SELECT transferCleanupPending FROM activities WHERE id = :id AND recordingStatus = 'COMPLETED' AND transferStatus = 'ACKNOWLEDGED'")
+    suspend fun needsTransferCleanup(id: String): Boolean?
+
+    @Query("UPDATE activities SET transferCleanupPending = 0 WHERE id = :id AND recordingStatus = 'COMPLETED' AND transferStatus = 'ACKNOWLEDGED'")
+    suspend fun markTransferCleaned(id: String)
+
+    @Query("""
+        SELECT id FROM activities WHERE recordingStatus = 'COMPLETED'
+        AND (transferStatus = 'PENDING' OR (transferStatus = 'ACKNOWLEDGED' AND transferCleanupPending = 1))
+        ORDER BY endedAt, id
+    """)
+    suspend fun findTransferWorkIds(): List<String>
+
     /** Llegeix els intervals actius de l'activitat ordenats pel moment d'inici. */
     @Query("SELECT * FROM active_intervals WHERE activityId = :id ORDER BY startElapsedMillis")
     suspend fun readSegments(id: String): List<RouteSegment>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="ruteta_app_label" translatable="false">Ruteta</string>
+    <color name="ruteta_launcher_background">#4E1878</color>
+</resources>

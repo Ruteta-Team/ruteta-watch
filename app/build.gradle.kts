@@ -14,7 +14,10 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    testInstrumentationRunner = "cat.ruteta.watch.testing.RouteTransferTestRunner"
   }
+
+  sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
   buildTypes {
     release {
@@ -49,7 +52,11 @@ ksp {
 }
 
 dependencies {
-  debugImplementation("com.google.android.gms:play-services-wearable:20.0.1")
+  implementation("com.google.android.gms:play-services-wearable:20.0.1")
+  implementation("androidx.work:work-runtime-ktx:2.12.0")
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+  // AGP alinea el runtime dels tests amb el de l'app. room-testing requereix core/json 1.8.1.
+  implementation(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1"))
   implementation(libs.androidx.room.runtime)
   ksp(libs.androidx.room.compiler)
 
@@ -74,4 +81,7 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
 
   testImplementation(libs.junit)
+  androidTestImplementation("androidx.test:runner:1.7.0")
+  androidTestImplementation("androidx.test.ext:junit:1.3.0")
+  androidTestImplementation("androidx.room:room-testing:2.8.4")
 }
