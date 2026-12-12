@@ -18,7 +18,7 @@ internal fun ExercisePermissionsScreen(
     onBack: () -> Unit
 ) {
     WatchList {
-        item { Heading(message ?: "Ruteta necessita GPS i freqüència cardíaca per mostrar distància, ritme i zones.") }
+        item { Heading(message ?: "Ruteta necessita GPS i freqüència cardíaca per mostrar distància, ritme, velocitat i zones.") }
         item { Action("permetre", Icons.Default.Check, onClick = onRequestPermissions) }
         if (message != null) {
             item { Action("ajustos", Icons.Default.Settings, tonal = true, onClick = onOpenSettings) }

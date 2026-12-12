@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,7 +52,8 @@ internal fun PausedActivityScreen(
 ) {
     val sportIcon = when (sport) {
         Sport.RUNNING -> Icons.AutoMirrored.Filled.DirectionsRun
-        Sport.HIKING -> Icons.Default.Hiking
+        Sport.HIKING -> Icons.AutoMirrored.Filled.DirectionsWalk
+        Sport.CYCLING -> Icons.AutoMirrored.Filled.DirectionsBike
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {

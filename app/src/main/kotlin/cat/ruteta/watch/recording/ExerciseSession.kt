@@ -3,7 +3,7 @@ package cat.ruteta.watch.recording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class Sport { RUNNING, HIKING }
+enum class Sport { RUNNING, HIKING, CYCLING }
 enum class SessionPhase { IDLE, STARTING, ACTIVE, PAUSED, FINISHED, ERROR }
 data class SessionSnapshot(
     val phase: SessionPhase = SessionPhase.IDLE,

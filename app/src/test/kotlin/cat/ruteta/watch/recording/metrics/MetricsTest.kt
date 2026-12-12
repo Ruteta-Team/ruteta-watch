@@ -5,6 +5,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MetricsTest {
+    @Test fun speedConvertsToKilometersPerHour() {
+        assertEquals("36,0", MetricFormat.speed(10.0))
+        assertEquals("0,0", MetricFormat.speed(0.0))
+        for (invalid in listOf(null, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertEquals("—", MetricFormat.speed(invalid))
+        }
+    }
+
     /** Comprova que els límits de les zones s'adapten a la freqüència màxima configurada. */
     @Test fun zoneBoundariesUseConfiguredMaximum() {
         assertEquals(1, HeartRateZones.zone(119.9, 200))

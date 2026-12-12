@@ -34,10 +34,12 @@ internal data class ActivityEntity(
 internal fun Sport.toActivityType(): String = when (this) {
     Sport.RUNNING -> "CARRERA"
     Sport.HIKING -> "EXCURSION"
+    Sport.CYCLING -> "CICLISMO"
 }
 
-/**
- * Recupera l'esport a partir del codi desat. Si el codi no és EXCURSION, fa servir l'opció de córrer.
- */
-internal fun ActivityEntity.toSport(): Sport =
-    if (activityType == "EXCURSION") Sport.HIKING else Sport.RUNNING
+/** Recupera l'esport desat; els codis desconeguts mantenen el valor històric de córrer. */
+internal fun ActivityEntity.toSport(): Sport = when (activityType) {
+    "EXCURSION" -> Sport.HIKING
+    "CICLISMO" -> Sport.CYCLING
+    else -> Sport.RUNNING
+}
