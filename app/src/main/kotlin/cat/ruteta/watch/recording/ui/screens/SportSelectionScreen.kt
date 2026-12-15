@@ -1,7 +1,9 @@
 package cat.ruteta.watch.recording.ui.screens
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.runtime.Composable
 import androidx.wear.compose.material3.TimeTextDefaults
@@ -29,8 +31,13 @@ internal fun SportSelectionScreen(onSportSelected: (Sport) -> Unit) {
             }
         }
         item {
-            Action("excursió", Icons.Default.Hiking, tonal = true) {
+            Action("caminar", Icons.AutoMirrored.Filled.DirectionsWalk, tonal = true) {
                 onSportSelected(Sport.HIKING)
+            }
+        }
+        item {
+            Action("ciclisme", Icons.AutoMirrored.Filled.DirectionsBike, tonal = true) {
+                onSportSelected(Sport.CYCLING)
             }
         }
     }

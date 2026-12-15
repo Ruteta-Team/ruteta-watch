@@ -276,7 +276,11 @@ class ExerciseService : Service() {
         check(getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER)) {
             "Activa la ubicació del rellotge abans de començar."
         }
-        val type = if (sport == Sport.RUNNING) ExerciseType.RUNNING else ExerciseType.HIKING
+        val type = when (sport) {
+            Sport.RUNNING -> ExerciseType.RUNNING
+            Sport.HIKING -> ExerciseType.HIKING
+            Sport.CYCLING -> ExerciseType.BIKING
+        }
         val capabilities = client.getCapabilitiesAsync().await()
         check(type in capabilities.supportedExerciseTypes) { "Aquest tipus d'activitat no és compatible." }
         val supported = capabilities.getExerciseTypeCapabilities(type).supportedDataTypes

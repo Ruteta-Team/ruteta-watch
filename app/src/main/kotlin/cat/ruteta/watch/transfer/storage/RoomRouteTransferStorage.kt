@@ -128,7 +128,7 @@ internal class RoomRouteTransferStorage(
         val start = activity.startedAt
         val end = activity.endedAt
         valid(start != null && end != null && end >= start, "Temps d'activitat invàlids.")
-        valid(activity.activityType in setOf("CARRERA", "EXCURSION"), "Tipus d'activitat desconegut.")
+        valid(activity.activityType in setOf("CARRERA", "EXCURSION", "CICLISMO"), "Tipus d'activitat desconegut.")
         valid(activity.activeDurationMillis?.let { it >= 0 } != false, "Durada activa invàlida.")
         valid(activity.activeDistanceMeters?.let { it.isFinite() && it >= 0 } != false, "Distància activa invàlida.")
     }

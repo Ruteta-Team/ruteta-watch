@@ -40,6 +40,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.curvedText
 import cat.ruteta.watch.recording.SessionSnapshot
+import cat.ruteta.watch.recording.Sport
 import cat.ruteta.watch.recording.metrics.HeartRateZones
 import cat.ruteta.watch.recording.metrics.MetricFormat
 import cat.ruteta.watch.ui.theme.lightAccents
@@ -55,7 +56,7 @@ private val ZoneColors = listOf(
 )
 
 /**
- * Mostra el ritme, la distància i dibuixa l'anell de zones.
+ * Mostra el ritme o la velocitat, la distància i dibuixa l'anell de zones.
  */
 @Composable
 internal fun RecordingScreen(snapshot: SessionSnapshot, maximumHeartRate: Int) {
@@ -80,7 +81,11 @@ internal fun RecordingScreen(snapshot: SessionSnapshot, maximumHeartRate: Int) {
             }
             Row(Modifier.padding(horizontal = 34.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Metric("ritme", MetricFormat.pace(snapshot.speed), "min/km", Modifier.weight(1f), ambient)
+                if (snapshot.sport == Sport.CYCLING) {
+                    Metric("velocitat", MetricFormat.speed(snapshot.speed), "km/h", Modifier.weight(1f), ambient)
+                } else {
+                    Metric("ritme", MetricFormat.pace(snapshot.speed), "min/km", Modifier.weight(1f), ambient)
+                }
                 Metric("distancia", MetricFormat.distance(snapshot.distance), "km", Modifier.weight(1f), ambient)
             }
             if (snapshot.busy || snapshot.message != null) Text(

@@ -11,7 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Hiking
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,8 @@ internal fun FinishActivityDialogContent(
 ) {
     val sportIcon = when (sport) {
         Sport.RUNNING -> Icons.AutoMirrored.Filled.DirectionsRun
-        Sport.HIKING -> Icons.Default.Hiking
+        Sport.HIKING -> Icons.AutoMirrored.Filled.DirectionsWalk
+        Sport.CYCLING -> Icons.AutoMirrored.Filled.DirectionsBike
     }
     val scrollState = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
